@@ -151,7 +151,13 @@ def validate_identity(module,restaurant,body):
  for step in module.get('steps',[]):
   if step.get('type') in ('payment','guarantee') and step.get('required'):raise Stop('required_payment_step')
 
-def approval(path,c,module):
+def approval(path,c,module,watch_context=None):
+ if watch_context is not None:
+  from watch import authorize,eligible,evidence_gate as watch_gate
+  watch_gate(watch_context,c)
+  a=authorize(watch_context,path,c,fingerprint(module))
+  if not eligible(c,watch_context,datetime.now(HELSINKI)):raise Stop("watch_lead_time")
+  return dict(a,campaign_id=c["campaign_id"])
  private_file(path);a=json.loads(Path(path).read_text())
  if a.get('approved') is not True or a.get('approve_standard_terms') is not True or a.get('used_at'):raise Stop('approval_not_authorized')
  if a.get('module_id')!=MID or a.get('restaurant_id')!=RID or a.get('venue_name')!='Baskeri & Basso Bistro':raise Stop('approval_venue')
@@ -165,14 +171,17 @@ def approval(path,c,module):
  if not re.fullmatch(r'[A-Za-z0-9._-]{6,80}',a.get('campaign_id','')):raise Stop('campaign_id')
  return a
 
-def _run(c,mode,approval_path=None,contact_path=None,report=None,mock_status='reserved',mock_slots=None):
+def _run(c,mode,approval_path=None,contact_path=None,report=None,mock_status='reserved',mock_slots=None,watch_context=None,mock_readonly=False):
  validate_scope(c)
  if mode not in ('dry-run','mock','commit'):raise Stop('invalid_mode')
  if mode=='commit':
   from safety import evidence_gate
-  evidence_gate(c)
+  if watch_context is None:evidence_gate(c)
+  else:
+   from watch import evidence_gate as watch_gate
+   watch_gate(watch_context,c)
  sensitive=False; submission_ready=False; wrote=False; bid=None; token=None; selected=None; failed=[]; seen={}; blocked=0
- attempt=None;ap=None;record={};mock_payload=None;asset_urls=set();module=None
+ attempt=None;ap=None;record={};mock_payload=None;asset_urls=set();module=None;retry_after=0
  def persist(stage,**extra):
   record.update(stage=stage,at_helsinki=datetime.now(HELSINKI).isoformat(),**extra)
   if attempt:atomic_private_json(attempt,record)
@@ -217,10 +226,12 @@ def _run(c,mode,approval_path=None,contact_path=None,report=None,mock_status='re
      if wrote:raise Stop('duplicate_write')
      # Atomic no-duplicate marker precedes network dispatch, even if request later fails.
      exclusive_private_json(attempt,{**record,'stage':'submitted-or-ambiguous','slot':selected})
-     wrote=True;ap['used_at']=datetime.now(HELSINKI).isoformat();atomic_private_json(approval_path,ap)
+     wrote=True;ap['used_at']=datetime.now(HELSINKI).isoformat()
+     if watch_context is None:atomic_private_json(approval_path,ap)
      route.continue_();return
     blocked+=1;route.abort();return
    if u.netloc=='api.tableonline.com':
+    if any(v.startswith('provider_http_') for v in failed):raise Stop('provider_backoff_required')
     if not safe_read(req.url,bid):raise Stop('unexpected_api_read')
     route.continue_();return
    if u.scheme=='https' and u.netloc=='book.tableonline.com' and (u.path=='/'+MID or u.path=='/'+MID+'/'+str(bid) or u.path.startswith('/_next/') or u.path.startswith('/assets/')):
@@ -232,7 +243,10 @@ def _run(c,mode,approval_path=None,contact_path=None,report=None,mock_status='re
    failed.append(str(e) if isinstance(e,Stop) else type(e).__name__);route.abort()
  def check_post(req):
   if not submission_ready:raise Stop('premature_write_blocked')
-  if mode=='commit':approval(approval_path,c,module)
+  if watch_context is not None:
+   from watch import eligible
+   if selected not in eligible(c,watch_context,datetime.now(HELSINKI)):raise Stop('watch_lead_time')
+  if mode=='commit':approval(approval_path,c,module,watch_context)
   if failed:raise Stop('prewrite_provider_failure')
   # Recheck the completed response data at dispatch, not only before contact entry.
   for suffix,key in (('/book/items','items'),('/book/promotions','promotions')):
@@ -256,10 +270,17 @@ def _run(c,mode,approval_path=None,contact_path=None,report=None,mock_status='re
   if customer.get('accept_email') is not True or customer.get('accept_sms') is not True:raise Stop('transactional_notifications_contract')
   no_money(d)
  def observe(r):
-  nonlocal bid,token
+  nonlocal bid,token,retry_after
   if urlsplit(r.url).netloc!='api.tableonline.com' or r.request.method=='OPTIONS':return
   path=urlsplit(r.url).path
-  if r.status<200 or r.status>=300:failed.append('provider_http_'+str(r.status));return
+  if r.status<200 or r.status>=300:
+   from email.utils import parsedate_to_datetime
+   raw=r.headers.get('retry-after','')
+   try:retry_after=max(retry_after,float(raw))
+   except ValueError:
+    try:retry_after=max(retry_after,(parsedate_to_datetime(raw)-datetime.now(timezone.utc)).total_seconds())
+    except (ValueError,TypeError):pass
+   failed.append('provider_http_'+str(r.status));return
   try:data=r.json()
   except Exception:failed.append('provider_non_json');return
   seen[path]=data
@@ -271,6 +292,7 @@ def _run(c,mode,approval_path=None,contact_path=None,report=None,mock_status='re
   b=p.chromium.launch(headless=True);ctx=b.new_context(service_workers='block',locale='en-US',timezone_id='Europe/Helsinki')
   ctx.route_web_socket('**/*',lambda ws:ws.close());ctx.route('**/*',gate);page=ctx.new_page();page.set_default_timeout(20000);page.on('response',observe)
   try:
+   if mode=='mock':page.clock.install(time=datetime.fromisoformat(c['date']).replace(tzinfo=HELSINKI)-timedelta(days=1))
    with page.expect_response(lambda r:urlsplit(r.url).path==REST and r.request.method=='GET'):
     page.goto(URL+'?lang=en',wait_until='domcontentloaded')
    expect(page.get_by_role('button',name='Continue',exact=True)).to_be_visible()
@@ -280,7 +302,7 @@ def _run(c,mode,approval_path=None,contact_path=None,report=None,mock_status='re
    if type(limits.get('min_persons')) is not int or type(limits.get('max_persons')) is not int or not limits['min_persons']<=c['party']<=limits['max_persons']:raise Stop('party_not_live_supported')
    if module.get('last_bookable_date','')<c['date']:raise Stop('target_day_not_released')
    if mode=='commit':
-    ap=approval(approval_path,c,module);attempt=STATE/'attempts'/(ap['campaign_id']+'.json')
+    ap=approval(approval_path,c,module,watch_context);attempt=STATE/'attempts'/(ap['campaign_id']+'.json')
     if attempt.exists():raise Stop('existing_attempt_terminal')
     for prior in (STATE/'attempts').glob('*.json'):
      private_file(prior);previous=json.loads(prior.read_text())
@@ -299,9 +321,15 @@ def _run(c,mode,approval_path=None,contact_path=None,report=None,mock_status='re
      page.locator('button').filter(has=page.locator('svg.lucide-chevron-right')).click()
    expect(page.get_by_text(caption,exact=True)).to_be_visible()
    day=page.get_by_role('button',name=str(int(c['date'][-2:])),exact=True).last
+   if failed:raise Stop(failed[0])
    if day.is_disabled():raise Stop('no_authorized_slot')
    with page.expect_response(lambda r:urlsplit(r.url).path==REST+'/availability' and parse_qs(urlsplit(r.url).query).get('date')==[c['date']]):day.click()
-   selected=pick(seen.get(REST+'/availability',[]),c)
+   if failed:raise Stop(failed[0])
+   selection_scope=c
+   if watch_context is not None:
+    from watch import eligible
+    selection_scope=dict(c,slot_preferences=eligible(c,watch_context,datetime.now(HELSINKI)))
+   selected=pick(seen.get(REST+'/availability',[]),selection_scope)
    info={'mode':mode,'provider':'migrated','restaurant_id':RID,'module_id':MID,'date':c['date'],'party':c['party'],'slot':selected,'terms_fingerprint':fingerprint(module),'blocked_requests':blocked,'outcome':'retryable-before-write' if not selected else 'dry-run-ready'}
    if not selected:
     if report:atomic_private_json(report,info)
@@ -317,7 +345,7 @@ def _run(c,mode,approval_path=None,contact_path=None,report=None,mock_status='re
     data=seen[REST+suffix];no_money(data)
     if data.get(key)!=[]:raise Stop('unknown_items_or_promotions')
    if failed:raise Stop(failed[0])
-   if mode=='dry-run':
+   if mode=='dry-run' or (mode=='mock' and mock_readonly):
     info['outcome']='dry-run-ready'
     if report:atomic_private_json(report,info)
     return info,0
@@ -334,7 +362,7 @@ def _run(c,mode,approval_path=None,contact_path=None,report=None,mock_status='re
    def arm_submission():
     nonlocal submission_ready
     if failed:raise Stop(failed[0])
-    if mode=='commit':approval(approval_path,c,module)
+    if mode=='commit':approval(approval_path,c,module,watch_context)
     submission_ready=True
    prepare_details(page,contact,c['note'],arm_submission)
    with page.expect_response(lambda r:r.request.method=='POST' and urlsplit(r.url).path==REST+'/book'):
@@ -368,7 +396,7 @@ def _run(c,mode,approval_path=None,contact_path=None,report=None,mock_status='re
    if mode=='mock':atomic_private_json(campaign_directory(c)/'mock-diagnostic.json',{'error':str(e) if isinstance(e,Stop) else type(e).__name__,'failed':failed})
    reason=failed[0] if failed else (str(e) if isinstance(e,Stop) else type(e).__name__)
    if mode=='commit' and wrote:persist('submitted-or-ambiguous',reason=reason,booking_id=bid,slot=selected,note_delivery='unverified' if c['note'] else 'not-requested')
-   info={'mode':mode,'outcome':'submitted-or-ambiguous' if wrote else 'fatal-before-write','reason':reason,'blocked_requests':blocked,'terms_fingerprint':fingerprint(module) if module else None,'last_bookable_date':module.get('last_bookable_date') if module else None}
+   info={'mode':mode,'outcome':'submitted-or-ambiguous' if wrote else 'fatal-before-write','reason':reason,'blocked_requests':blocked,'terms_fingerprint':fingerprint(module) if module else None,'last_bookable_date':module.get('last_bookable_date') if module else None,'retry_after_seconds':retry_after}
    if c['note']:
     info['note_delivery']='unverified'
     if wrote:info['warning']='note_delivery_not_verified_do_not_retry_reconcile_booking'
@@ -378,12 +406,12 @@ def _run(c,mode,approval_path=None,contact_path=None,report=None,mock_status='re
    return info,2 if wrote else (10 if retryable else 11)
   finally:ctx.close();b.close()
 
-def run(c,mode,approval_path=None,contact_path=None,report=None,mock_status='reserved',mock_slots=None):
+def run(c,mode,approval_path=None,contact_path=None,report=None,mock_status='reserved',mock_slots=None,watch_context=None,mock_readonly=False):
  # Validate note/scope before browser startup, private state or contacts.
  validate_scope(c)
  if mode=='commit':
-  with commit_lock():return _run(c,mode,approval_path,contact_path,report,mock_status,mock_slots)
- return _run(c,mode,approval_path,contact_path,report,mock_status,mock_slots)
+  with commit_lock():return _run(c,mode,approval_path,contact_path,report,mock_status,mock_slots,watch_context,mock_readonly)
+ return _run(c,mode,approval_path,contact_path,report,mock_status,mock_slots,watch_context,mock_readonly)
 
 def main():
  p=argparse.ArgumentParser();p.add_argument('--config',required=True);p.add_argument('--mode',choices=['dry-run','mock','commit'],default='dry-run');p.add_argument('--approval-file');p.add_argument('--contact-file',default=None);p.add_argument('--report');p.add_argument('--mock-status',default='reserved',choices=['confirmed','reserved','pending','canceled'])

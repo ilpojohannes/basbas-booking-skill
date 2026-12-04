@@ -1,13 +1,21 @@
 ---
 name: basbas-booking-public
 description: "Use when booking the original BasBas Bistro safely."
-version: 1.1.0
+version: 1.2.0
 ---
 
 # Pöytä BasBasiin. Ei taikatemppuja.
 
 Vain alkuperäinen Baskeri & Basso Bistro Tehtaankadun sisäpihalla. Ei Kulmaa, Studiota, jonotuslistaa, puhelua tai muuta ravintolaa ilman erillistä lupaa.
 Virallinen sivu https://basbas.fi/bistro/ ja sen varauslinkki. Nykyinen moduuli https://book.tableonline.com/mod_0VWSE3bovStZfY?lang=en .
+
+## Jos käyttäjä haluaa seurata täyttä päivää
+
+Lue [references/watch.md](references/watch.md). Kysy **vain ilmoitus vai erikseen luvallinen automaattinen varaus**, päivät vuosineen ja järjestyksessä, henkilömäärä, tarkat ajat tai hyväksytty aikaväli, aloitus, lopetus ja vähimmäisaika ennen ruokailua. Älä pyydä yhteystietoja pelkkään ilmoitukseen. Kysy allergiat ennen varauslupaa. Kerro, ettei saatavuushavainto todista peruutusta eikä pöytä pysy vapaana.
+
+Seurannassa ei varata varmuuden vuoksi, paranneta nykyistä varausta eikä peruta mitään. Tavallinen tarkistusväli 10–15 minuuttia pienellä satunnaisviiveellä; virheissä harvemmin. Vain yksi sovittu seuranta. Palveluntarjoajan automaatiolupaa tai kiintiötä ei ole varmistettu: tarkista ehdot ennen käyttöä. Kerro ennen lupausta, mistä toimiva ajastus ja yksityinen ilmoitusyhteys tulevat; paketti ei asenna niitä. Ohjelman tuloste ei tarkoita toimitettua viestiä. Älä käynnistä oikeaa seurantaa tai varausta asennuksen/testauksen yhteydessä.
+
+Varaava seuranta käyttää erillisiä tuoreita kirjoitukset estettyjä tarkistuksia jo vapautuneille päiville. Alla oleva vapautumisyön edellisen päivän vaatimus säilyy ennallaan. Tarkat komennot ja hyväksynnän malli ovat seurantaohjeessa.
 
 ## 1. Kysy puuttuvat asiat, älä täytä niitä itse
 

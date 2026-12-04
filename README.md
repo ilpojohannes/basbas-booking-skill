@@ -51,10 +51,18 @@ python scripts/cli.py mock --config templates/campaign.example.json
 
 Esimerkit löytyvät [templates](templates/)-kansiosta. Säilytä oikeat yhteystiedot ja hyväksyntä yksityisissä tiedostoissa, ei tässä repositoriossa. Tarkat valmistelu- ja varausohjeet ovat [SKILL.md](SKILL.md):ssä.
 
+## Entä jos päivä on jo täynnä?
+
+Voit sopia rajatun vapaan pöydän seurannan: **vain ilmoitus** tai **erikseen hyväksytty automaattinen varaus**. Sovitaan päivät vuosineen, henkilöt, toiveajat järjestyksessä, seurannan loppu ja vähimmäisaika ennen ruokailua. Tarkistus tehdään tavallisesti 10–15 minuutin välein pienellä satunnaisviiveellä; palveluvirheet pidentävät väliä.
+
+Seuranta ei pidä pöytiä varmuuden vuoksi, muuta nykyistä varausta eikä peru mitään. Saatavuushavainto ei todista peruutusta. Automaattinen varaus käyttää samoja yhden yrityksen ja tarkan vahvistuksen suojia; epäselvä tulos pysäyttää.
+
+[Seurannan ohje ja esimerkit](references/watch.md). Paketissa on käyttäjän käynnistämä rajattu ohjelma, **ei valmista viestipalvelua tai aktivoitua ajastusta**. Ilmoitusten lähetys vaatii agentin oman, varmennetun yhteyden. Tuloste ei ole toimituskuittaus; keskeytys voi hukata ilmoituksen. Palveluntarjoajan automaatiolupaa tai pyyntökiintiötä ei ole varmistettu.
+
 ## Rajat
 
-- Vain BasBas Bistro, sovitut päivät ja ajat. Yksi päivä per asetustiedosto.
-- Oikea varaus vaatii lupasi sekä edellisen päivän ja varaushetken tarkistukset.
+- Vain BasBas Bistro, sovitut päivät ja ajat. Tavallinen varaaja käsittelee yhden päivän kerrallaan; seurannassa on rajattu päivälista.
+- Oikea varaus vaatii lupasi. Vapautumisyön ajo tarvitsee edellisen päivän ja varaushetken tarkistukset; jo vapautuneiden päivien seurannalla on omat tuoreet tarkistuksensa.
 - Ei tuplavarauksia: epäselvä lähetys selvitetään ennen uutta yritystä.
 - Maksuja ja korttitakuita ei tueta.
 - Allergia- ja ruokavaliohuomautukset välitetään täsmällisinä (enintään 2000 UTF-16-koodiyksikköä). Jos vahvistustiedoista puuttuu huomautus tai se on muuttunut, tulos jää epäselväksi: ei uutta varausta. Ravintolan mahdollisuutta toteuttaa pyyntöä ei voi luvata.

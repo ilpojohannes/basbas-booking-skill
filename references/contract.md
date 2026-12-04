@@ -8,6 +8,10 @@ Aikojen käyttäjäranking voittaa palvelimen järjestyksen. Waitlist-only, muu 
 
 Mock-fixture on skeeman perusteella laadittu synteettinen testidata. Oikeita käyttöehto- tai tietosuojadokumentteja ei jaeta mukana. Lyhyt paikan tunnistuslause ja julkiset ID:t ovat adapterin välttämättömiä tunnisteita. Testiehdot eivät koskaan kelpaa live-hyväksynnäksi.
 
+## Rajattu saatavuusseuranta
+
+`watch.py` käyttää kirjoitukset estävää lukupolkua ja samaa yhden POSTin varaajaa. Seurannan koko asetus hyväksytään täsmällisesti; erilliset enintään viisi minuuttia vanhat `watch-compatibility`/`watch-rehearsal` sidotaan sekä päivään että koko seurantaan. Vanha vapautumispäivän portti on ennallaan eikä hyväksy näitä tiedostoja. Ennen varaajalle luovutusta pysyvä `booking-started` tekee myös kaatumisesta terminaalisen. `watch_delivery.py` on hostin kuittaukseen perustuva liitäntäsopimus, ei viestipalvelu. Katso [seurannan rajat](watch.md), myös enintään kerran tapahtuvan tulosteluovutuksen häviöriski ja varmistamaton palveluntarjoajan automaatiolupa.
+
 ## Huomautuksen sopimus
 
 Havaitussa julkisessa UI:ssa `textarea#note` paljastuu vasta pakollisten yhteystietojen täytyttyä. Sen `maxlength` on 2000 ja placeholder ”Any special requests or dietary requirements?”. Havaittu POST on `/restaurant/res_0VWSAUspRta7lU/book?lang=en`, huomautus täsmälleen `customer.note`-kentässä. Live-havainnon kaikki kirjoitukset estettiin: palvelinpersistenssiä ei väitetä todennetuksi.
