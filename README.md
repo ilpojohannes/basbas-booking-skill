@@ -1,18 +1,25 @@
 # BasBas-pöytävarausskilli
 
-Pöytä BasBasiin ilman keskiyön päivystystä. Skilli hoitaa agenttisi kanssa valmistelut, varausyrityksen ja vahvistuksen tarkistamisen.
+Pöytä BasBasiin ilman keskiyön päivystystä tai varauskalenterin jatkuvaa päivittämistä.
+
+Skilli antaa agentillesi kaksi tapaa auttaa:
+
+- **Varaa uuden päivän avautuessa:** agentti yrittää sovittuja aikoja mieluisimmasta alkaen.
+- **Seuraa vapautuvia pöytiä:** agentti ilmoittaa sopivasta pöydästä tai varaa sen erillisellä ennakkoluvallasi.
 
 ## Näin varaus etenee
 
 ```mermaid
 flowchart TD
-    A["Milloin BasBasiin?<br/>Päivä, henkilömäärä ja toiveajat"] --> B["Allergiat ja huomautukset<br/>mukaan varaukseen"]
-    B --> H["Yhteystiedot<br/>yksityisestä tiedostosta"]
-    H --> C["Pyytää luvan varata pöydän BasBasista"]
-    C --> D["Tarkistaa BasBasin varauspalvelun<br/>ja odottaa sovittua varaushetkeä"]
-    D --> E["Yrittää toiveajat mieluisimmasta alkaen"]
-    E --> F["Tarkistaa BasBasin vahvistuksen<br/>ja kertoo tuloksen"]
-    F -. "Vain luvallasi" .-> G["Tarkistaa vahvistuksen myös sähköpostistasi"]
+    A["Milloin BasBasiin?<br/>Päivät, henkilömäärä ja sopivat ajat"] --> B{"Miten etsitään pöytä?"}
+    B --> C["Uusi päivä avautuu<br/>Odota sovittua varaushetkeä"]
+    B --> D["Etsi vapautuvia pöytiä<br/>Seuraa sovittuun määräaikaan asti"]
+    D --> E{"Sopiva pöytä löytyi"}
+    E --> F["Vain ilmoitus<br/>Saat tiedon ja varaat itse"]
+    E --> G["Varaa ennakkoluvallani"]
+    C --> H["Varaa BasBasista sovituilla tiedoilla<br/>Allergiat ja huomautukset mukaan"]
+    G --> H
+    H --> I["Tarkista vahvistus ja kerro tulos<br/>Halutessasi myös sähköpostista"]
 ```
 
 ## Esimerkkikeskustelu
@@ -51,13 +58,15 @@ python scripts/cli.py mock --config templates/campaign.example.json
 
 Esimerkit löytyvät [templates](templates/)-kansiosta. Säilytä oikeat yhteystiedot ja hyväksyntä yksityisissä tiedostoissa, ei tässä repositoriossa. Tarkat valmistelu- ja varausohjeet ovat [SKILL.md](SKILL.md):ssä.
 
-## Entä jos päivä on jo täynnä?
+## Vapautuvien pöytien seuranta
 
-Voit sopia rajatun vapaan pöydän seurannan: **vain ilmoitus** tai **erikseen hyväksytty automaattinen varaus**. Sovitaan päivät vuosineen, henkilöt, toiveajat järjestyksessä, seurannan loppu ja vähimmäisaika ennen ruokailua. Tarkistus tehdään tavallisesti 10–15 minuutin välein pienellä satunnaisviiveellä; palveluvirheet pidentävät väliä.
+**Sinä:** Etsi BasBasista pöytä neljälle sovituille päiville klo 18 tai 19. Ilmoita löydöstä, älä varaa. Lopeta seuranta vuorokautta ennen ruokailua.
 
-Seuranta ei pidä pöytiä varmuuden vuoksi, muuta nykyistä varausta eikä peru mitään. Saatavuushavainto ei todista peruutusta. Automaattinen varaus käyttää samoja yhden yrityksen ja tarkan vahvistuksen suojia; epäselvä tulos pysäyttää.
+**Agentti:** Sovitaan tarkat päivät ja seurannan päättymisaika sekä minne ilmoitan löydöstä. Jos haluat minun myös varaavan, pyydän siihen erillisen luvan.
 
-[Seurannan ohje ja esimerkit](references/watch.md). Paketissa on käyttäjän käynnistämä rajattu ohjelma, **ei valmista viestipalvelua tai aktivoitua ajastusta**. Ilmoitusten lähetys vaatii agentin oman, varmennetun yhteyden. Tuloste ei ole toimituskuittaus; keskeytys voi hukata ilmoituksen. Palveluntarjoajan automaatiolupaa tai pyyntökiintiötä ei ole varmistettu.
+Vahti tarkistaa saatavuuden noin 10–15 minuutin välein ja hidastaa palveluvirheissä. Se ei pidä pöytää sinulle, vaihda nykyistä varaustasi tai peru mitään. Vapaa pöytä voi kadota ennen varaamista, eikä sen vapautumisen syytä välttämättä tiedetä.
+
+[Seurannan käyttöönotto](references/watch.md). Agentin pitää järjestää seurannan käynnissä pysyminen ja ilmoitusten lähetys; paketti ei aktivoi niitä itsestään. Ilmoituksen perillemeno ei ole taattu. Palveluntarjoajan automaatiolupaa tai sallittua tarkistustahtia ei ole varmistettu.
 
 ## Rajat
 
